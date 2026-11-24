@@ -36,8 +36,10 @@ class SitemapService extends Component
         $settings = SEOMate::getInstance()->getSettings();
         $siteId = Craft::$app->getSites()->getCurrentSite()->id;
 
-        if (CacheHelper::hasCacheForSitemapIndex($siteId)) {
-            return CacheHelper::getCacheForSitemapIndex($siteId);
+        // Single cache read, so the cache can't be cleared between checking and reading it
+        $cached = CacheHelper::getCacheForSitemapIndex($siteId);
+        if (is_string($cached) && $cached !== '') {
+            return $cached;
         }
 
         $document = $this->getSitemapDocument();
@@ -148,8 +150,10 @@ class SitemapService extends Component
                 return $document->saveXML();
             }
 
-            if (CacheHelper::hasCacheForElementSitemap($siteId, $handle, $page)) {
-                return CacheHelper::getCacheForElementSitemap($siteId, $handle, $page);
+            // Single cache read, so the cache can't be cleared between checking and reading it
+            $cached = CacheHelper::getCacheForElementSitemap($siteId, $handle, $page);
+            if (is_string($cached) && $cached !== '') {
+                return $cached;
             }
 
             // Collect Craft's cache info for the listed elements, so that the cache is invalidated when
