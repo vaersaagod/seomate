@@ -327,8 +327,9 @@ return [
 ```
 
 The `additionalMeta` setting takes either a string or an array, or a function that returns
-either of those, as the value for each property. Any Twig in the values are parsed, in the current 
-context. 
+either of those, as the value for each property. Any Twig in strings and arrays set directly in
+the config is parsed, in the current context. Values returned by a function are output as-is, and
+are not parsed as Twig. A function should return the final values, built in PHP from `$context`.
 
 
 ### Customizing the meta output template
@@ -745,6 +746,8 @@ just add the meta data directly to your meta, or html head, template.
 The key defines the meta data property to output, and the value could be either
 a plain text, some twig that will be parsed based on the current context, an array
 which will result in multiple tags of this property being output, or a function.
+Twig is only parsed in values set directly in the config. Values returned by a
+function are output as-is.
 
 In the example below, some properties are plain text (`og:type` and `twitter:card`),
 some contains twig (for instance `fb:profile_id`), and for `og:see_also` we provide

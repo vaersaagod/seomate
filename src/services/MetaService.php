@@ -475,21 +475,28 @@ class MetaService extends Component
         }
         
         foreach ($settings->additionalMeta as $key => $value) {
-            if ($value instanceof \Closure) {
-                $r = $value($context);
-                $value = $r;
+            // Only values set directly in the config are parsed as Twig. Values returned by a
+            // closure are output as-is.
+            $isClosureResult = $value instanceof \Closure;
+
+            if ($isClosureResult) {
+                $value = $value($context);
             }
 
             if (is_array($value)) {
                 foreach ($value as $subValue) {
-                    $renderedValue = SEOMateHelper::renderString($subValue, $context);
+                    $renderedValue = $isClosureResult
+                        ? (string)($subValue ?? '')
+                        : SEOMateHelper::renderString($subValue, $context);
 
                     if ($renderedValue && $renderedValue !== '') {
                         $meta[$key][] = $renderedValue;
                     }
                 }
             } else {
-                $meta[$key] = SEOMateHelper::renderString($value, $context);
+                $meta[$key] = $isClosureResult
+                    ? (string)($value ?? '')
+                    : SEOMateHelper::renderString($value, $context);
             }
         }
 
