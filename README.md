@@ -1032,7 +1032,8 @@ elements and `sitemap_custom.xml` for the custom urls.
 
 ### sitemapSubmitUrlPatterns [array]
 *Default: (see below)*
-URL patterns that your sitemaps are submitted to. 
+URL patterns that your sitemaps are submitted to. Each request times out after 10 seconds
+(5 seconds to connect). To change this, set `timeout` and `connect_timeout` in `config/guzzle.php`.
 
 Example/default value:
 ```php

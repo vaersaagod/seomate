@@ -210,6 +210,13 @@ class SitemapService extends Component
         $pingUrls = $settings->sitemapSubmitUrlPatterns;
         $sitemapPath = $settings->sitemapName . '.xml';
 
+        // Default timeouts, unless config/guzzle.php sets its own
+        $guzzleConfig = Craft::$app->getConfig()->getConfigFromFile('guzzle');
+        $client = Craft::createGuzzleClient([
+            'timeout' => $guzzleConfig['timeout'] ?? 10,
+            'connect_timeout' => $guzzleConfig['connect_timeout'] ?? 5,
+        ]);
+
         foreach ($pingUrls as $url) {
             $sites = Craft::$app->getSites()->getAllSites();
 
@@ -219,7 +226,6 @@ class SitemapService extends Component
 
                 if (!empty($sitemapUrl)) {
                     $submitUrl = $url . $sitemapUrl;
-                    $client = Craft::createGuzzleClient();
 
                     try {
                         $client->post($submitUrl);
