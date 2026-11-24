@@ -16,6 +16,7 @@ use craft\web\View;
 use vaersaagod\seomate\SEOMate;
 
 use yii\base\ExitException;
+use yii\web\NotFoundHttpException;
 
 /**
  * Sitemap Controller
@@ -52,14 +53,22 @@ class SitemapController extends Controller
      * Action for returning element sitemaps
      *
      * @return Response
+     * @throws NotFoundHttpException
      * @throws \Throwable
      */
     public function actionElement(): Response
     {
-        $params = Craft::$app->getUrlManager()->getRouteParams();
+        $params = Craft::$app->getUrlManager()->getRouteParams() ?? [];
+        $handle = (string)($params['handle'] ?? '');
+        $page = (string)($params['page'] ?? '');
+
+        // Only canonical page numbers ("1", "2", ...), so each sitemap page has exactly one URL
+        if ($handle === '' || !preg_match('/^[1-9][0-9]{0,8}$/', $page)) {
+            throw new NotFoundHttpException();
+        }
 
         return $this->returnXml(
-            SEOMate::getInstance()->sitemap->elements($params['handle'], $params['page'])
+            SEOMate::getInstance()->sitemap->elements($handle, (int)$page)
         );
     }
 

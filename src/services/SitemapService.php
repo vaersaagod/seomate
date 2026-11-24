@@ -122,6 +122,7 @@ class SitemapService extends Component
     {
         $settings = SEOMate::getInstance()->getSettings();
         $siteId = Craft::$app->getSites()->getCurrentSite()->id;
+        $page = max(1, (int)$page);
 
         $document = $this->getSitemapDocument();
         $topNode = $this->getTopNode($document);
@@ -146,7 +147,10 @@ class SitemapService extends Component
             SitemapHelper::addUrlsToSitemap($document, $topNode, 'url', $elementsSitemapUrls);
             $data = $document->saveXML();
 
-            CacheHelper::setCacheForElementSitemap($siteId, $data, $handle, $definition, $page);
+            // Don't cache pages past the end of the sitemap
+            if (!empty($elementsSitemapUrls)) {
+                CacheHelper::setCacheForElementSitemap($siteId, $data, $handle, $definition, $page);
+            }
         }
 
         return $data ?? $document->saveXML();
