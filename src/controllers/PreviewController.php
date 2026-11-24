@@ -66,9 +66,10 @@ class PreviewController extends Controller
 
         // This action is anonymous, and `getElementById()` returns elements of any status
         // (disabled, pending, expired, drafts). Make sure the current user is actually
-        // allowed to view this element before rendering any preview data for it.
+        // allowed to view this element before rendering any preview data for it, using the same
+        // check Craft uses for element edit pages (including per-site permissions).
         $currentUser = Craft::$app->getUser()->getIdentity();
-        if (!$currentUser || !$element->canView($currentUser)) {
+        if (!$currentUser || !Craft::$app->getElements()->canView($element, $currentUser)) {
             throw new ForbiddenHttpException('User is not authorized to preview this element.');
         }
 
