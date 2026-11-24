@@ -1,5 +1,37 @@
 # SEOMate Changelog
 
+## 3.4.0 - 2026-11-24
+
+> [!IMPORTANT]
+> SEOMate now supports `spatie/schema-org` 5.x, which Composer can install when you update on PHP 8.4 or later. Version 5 removes the `Quantity` type, since schema.org now treats quantities as plain values like `'3 kg'`, so templates that call `craft.schema.quantity()` and PHP code that uses `Spatie\SchemaOrg\Quantity` throw an error. `Distance`, `Duration`, `Energy` and `Mass` no longer implement `ThingContract`, but properties like `name` and `description` can still be set on them. To stay on 4.x, require `spatie/schema-org:^4.0.2` in your project's `composer.json`.
+
+### Fixed
+- Fixed an issue where values returned by `additionalMeta` closures were parsed as Twig.
+- Fixed `seomate.config` overrides so that they only apply to the meta hook or `craft.seomate.getMeta()` call that received them.
+- Fixed an issue where saving an element didn't clear all of its cached meta data.
+- Fixed an issue where SEOMate could cache meta data and sitemaps for requests with a site token.
+- Fixed an issue where error pages could output meta data for the matched element.
+- Fixed element sitemap URLs so that only configured sitemaps and valid page numbers are accepted, and empty pages aren't cached.
+- Fixed an issue where SEO preview responses could be cached.
+- Fixed sitemap submission so that requests time out.
+- Fixed an issue where some request paths could produce an invalid canonical URL.
+- Fixed an issue where cached meta data wasn't cleared when elements it was read from were changed, deleted or expired.
+- Fixed an issue where cached sitemaps weren't cleared when listed elements were deleted or expired.
+- Fixed SEO preview authorization so that it uses the same checks as Craft's element edit pages.
+- Fixed an error that occurred when `altTextFieldHandle` was set and an image meta value was a URL.
+- Fixed an issue where a sitemap could be served empty while its cache was being cleared.
+- Fixed PHP 8.4 deprecation notices.
+- Fixed an issue where image meta values set to a URL were left out when Imager X wasn't used.
+- Fixed some template override issues.
+
+### Changed
+- Changed meta tag rendering so that all keys and values are HTML-encoded, including URLs and array values. Custom `tagTemplateMap` templates should no longer escape `key` and `value` themselves.
+- Changed the meta cache to store values from elements' field profiles and `additionalMeta` per element and template, and to cache transformed image URLs separately. Template overrides, `defaultMeta` and the site name are now evaluated on every request.
+- Changed SEOMate to not read or write its caches for non-GET requests, action requests and error pages.
+- Changed the meta and sitemap caches so that they're never kept longer than Craft's `cacheDuration` setting.
+- Changed `CacheHelper::getMetaCacheForElement()` and `CacheHelper::setMetaCacheForElement()` so that they're deprecated, and no longer read or write the meta cache. Use `CacheHelper::getElementMetaCache()` and `CacheHelper::setElementMetaCache()` instead.
+- Changed the `spatie/schema-org` requirement to `^3.23.2|^4.0.2|^5.0.2`, adding support for 4.x and 5.x.
+
 ## 3.3.2 - 2026-11-01
 ### Fixed
 - Fixed an issue where element sitemaps could be slow to generate on multi-site installs with many alternates (fixes #106, thanks @zalito12).   
