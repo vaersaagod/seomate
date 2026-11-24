@@ -56,9 +56,16 @@ class RenderService extends Component
             $value = [$value];
         }
         
+        // HTML-encode the key and values for the tag template. Existing entities are left as-is,
+        // so values already encoded by MetaService::applyMetaFilters() aren't double-encoded.
+        $encodedKey = htmlspecialchars($key, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
+
         try {
             foreach ($value as $val) {
-                $r .= Craft::$app->getView()->renderString($template, ['key' => $key, 'value' => $val]);
+                $r .= Craft::$app->getView()->renderString($template, [
+                    'key' => $encodedKey,
+                    'value' => htmlspecialchars((string)$val, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false),
+                ]);
             }
         } catch (\Throwable $throwable) {
             Craft::error($throwable->getMessage(), __METHOD__);

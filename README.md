@@ -910,7 +910,8 @@ Default value:
 
 ### tagTemplateMap [array]
 *Default: (see below)*  
-Map of output templates for the meta properties. 
+Map of output templates for the meta properties. `key` and `value` are HTML-encoded
+before they are passed to the template, so don't escape them again in a custom template.
 
 Example/default value:
 ```php
