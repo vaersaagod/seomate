@@ -27,7 +27,7 @@
     "require": {
         "php": "^8.2",
         "craftcms/cms": "^5.0.0",
-        "spatie/schema-org": "^2.0|^3.0"
+        "spatie/schema-org": "^3.23.2|^4.0.2|^5.0.2"
     },
     "autoload": {
         "psr-4": {
