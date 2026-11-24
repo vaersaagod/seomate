@@ -72,7 +72,7 @@ class CacheHelper
     public const ELEMENT_SITEMAP_HANDLE_PREFIX = 'seomate_element_sitemap_handle';
 
     /** @var bool */
-    private static bool $_cacheEnabled;
+    private static bool $_requestAllowsCache;
 
     /**
      * @return bool
@@ -80,15 +80,23 @@ class CacheHelper
      */
     public static function getIsCacheEnabled(): bool
     {
-        if (!isset(self::$_cacheEnabled)) {
+        // Read per call, so that a scoped `cacheEnabled` override applies
+        if (!SEOMate::getInstance()->getSettings()->cacheEnabled) {
+            return false;
+        }
+
+        if (!isset(self::$_requestAllowsCache)) {
             $request = Craft::$app->getRequest();
-            self::$_cacheEnabled =
-                SEOMate::getInstance()->getSettings()->cacheEnabled &&
+            self::$_requestAllowsCache =
                 !$request->getIsConsoleRequest() &&
                 !$request->getIsPreview() &&
-                !$request->getHadToken();
+                !$request->getHadToken() &&
+                ($request->getIsGet() || $request->getIsHead()) &&
+                !$request->getIsActionRequest();
         }
-        return self::$_cacheEnabled;
+
+        // Never read or write caches while an error page is being rendered
+        return self::$_requestAllowsCache && Craft::$app->getErrorHandler()->exception === null;
     }
 
     /**
@@ -101,39 +109,44 @@ class CacheHelper
     }
 
     /**
-     * Returns meta data cache for element, or null on cache miss
+     * Returns the cached element (field profile) meta data for an element and profile, or null on cache miss
      *
      * @param $element
+     * @param string $profile
      * @return array|null
      * @throws \yii\web\BadRequestHttpException
      */
-    public static function getMetaCacheForElement($element): ?array
+    public static function getElementMetaCache($element, string $profile): ?array
     {
         if (!self::getIsCacheEnabled()) {
             return null;
         }
-        $cached = Craft::$app->getCache()?->get(self::getElementKey($element));
+        $cached = Craft::$app->getCache()?->get(self::getElementMetaKey($element, $profile));
         return is_array($cached) ? $cached : null;
     }
 
     /**
-     * Deletes meta data cache for element
+     * Deletes all cached meta data for element
      *
      * @param $element
      */
     public static function deleteMetaCacheForElement($element): void
     {
-        Craft::$app->getCache()?->delete(self::getElementKey($element));
+        $cache = Craft::$app->getCache();
+        TagDependency::invalidate($cache, self::getElementTag($element));
     }
 
     /**
+     * Caches the element (field profile) meta data for an element and profile
+     *
      * @param $element
-     * @param $meta
+     * @param string $profile
+     * @param array $meta
      * @return void
      * @throws InvalidConfigException
      * @throws \yii\web\BadRequestHttpException
      */
-    public static function setMetaCacheForElement($element, $meta): void
+    public static function setElementMetaCache($element, string $profile, array $meta): void
     {
         if (!self::getIsCacheEnabled()) {
             return;
@@ -146,10 +159,11 @@ class CacheHelper
             'tags' => [
                 self::SEOMATE_TAG,
                 self::ELEMENT_TAG,
+                self::getElementTag($element),
             ],
         ]);
 
-        Craft::$app->getCache()?->set(self::getElementKey($element), $meta, $cacheDuration, $dependency);
+        Craft::$app->getCache()?->set(self::getElementMetaKey($element, $profile), $meta, $cacheDuration, $dependency);
     }
 
     /**
@@ -309,16 +323,27 @@ class CacheHelper
     }
 
     /**
-     * Creates key for element meta
+     * Creates key for element (field profile) meta
+     *
+     * @param $element
+     * @param string $profile
+     * @return string
+     */
+    private static function getElementMetaKey($element, string $profile): string
+    {
+        $site = Craft::$app->getSites()->getSiteById($element->siteId, true);
+        return self::ELEMENT_KEY_PREFIX . '_' . ($site->handle ?? 'unknown') . '_' . $element->id . '_profile_' . $profile;
+    }
+
+    /**
+     * Creates tag for all cached meta data for an element, in all sites
      *
      * @param $element
      * @return string
      */
-    private static function getElementKey($element): string
+    private static function getElementTag($element): string
     {
-        $site = Craft::$app->getSites()->getSiteById($element->siteId, true);
-        $pageNum = Craft::$app->getRequest()->getIsConsoleRequest() ? null : Craft::$app->getRequest()->getPageNum();
-        return self::ELEMENT_KEY_PREFIX . '_' . ($site->handle ?? 'unknown') . '_' . $element->id . ($pageNum ? '_' . $pageNum : '');
+        return self::ELEMENT_TAG . '_' . $element->id;
     }
 
     /**

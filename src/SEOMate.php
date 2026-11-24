@@ -231,28 +231,31 @@ class SEOMate extends Plugin
             $context['seomate']['element'] = $context['seomate']['element'] ?? $context['seomatePreviewElement'];
         }
 
-        $meta = $this->meta->getContextMeta($context);
-        $canonicalUrl = $this->urls->getCanonicalUrl($context);
-        $alternateUrls = $this->urls->getAlternateUrls($context);
-        $home = $this->urls->getHomeUrl();
+        // Config overrides only apply to this hook invocation, including the meta template render
+        return SEOMateHelper::withScopedSettings(function() use (&$context): string {
+            $meta = $this->meta->getContextMeta($context);
+            $canonicalUrl = $this->urls->getCanonicalUrl($context);
+            $alternateUrls = $this->urls->getAlternateUrls($context);
+            $home = $this->urls->getHomeUrl();
 
-        $context['seomate']['meta'] = $meta;
-        $context['seomate']['canonicalUrl'] = $canonicalUrl;
-        $context['seomate']['alternateUrls'] = $alternateUrls;
-        $context['seomate']['home'] = $home;
+            $context['seomate']['meta'] = $meta;
+            $context['seomate']['canonicalUrl'] = $canonicalUrl;
+            $context['seomate']['alternateUrls'] = $alternateUrls;
+            $context['seomate']['home'] = $home;
 
-        $settings = $this->getSettings();
+            $settings = $this->getSettings();
 
-        if (!empty($settings->metaTemplate)) {
-            return Craft::$app->view->renderTemplate($settings->metaTemplate, $context);
-        }
+            if (!empty($settings->metaTemplate)) {
+                return Craft::$app->view->renderTemplate($settings->metaTemplate, $context);
+            }
 
-        $oldTemplateMode = Craft::$app->getView()->getTemplateMode();
-        Craft::$app->getView()->setTemplateMode(View::TEMPLATE_MODE_CP);
-        $output = Craft::$app->getView()->renderTemplate('seomate/_output/meta', $context);
-        Craft::$app->getView()->setTemplateMode($oldTemplateMode);
+            $oldTemplateMode = Craft::$app->getView()->getTemplateMode();
+            Craft::$app->getView()->setTemplateMode(View::TEMPLATE_MODE_CP);
+            $output = Craft::$app->getView()->renderTemplate('seomate/_output/meta', $context);
+            Craft::$app->getView()->setTemplateMode($oldTemplateMode);
 
-        return $output;
+            return $output;
+        });
     }
 
     /**

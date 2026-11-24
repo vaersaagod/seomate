@@ -47,16 +47,19 @@ class SEOMateVariable
      */
     public function getMeta(array $config = []): array
     {
-        $context = array_merge(['seomate' => $config], Craft::$app->getView()->getTwig()->getGlobals());
-        $meta = SEOMate::getInstance()->meta->getContextMeta($context);
-        $canonicalUrl = SEOMate::getInstance()->urls->getCanonicalUrl($context);
-        $alternateUrls = SEOMate::getInstance()->urls->getAlternateUrls($context);
-        $home = SEOMate::getInstance()->urls->getHomeUrl();
-        return [
-            'meta' => $meta,
-            'canonicalUrl' => $canonicalUrl,
-            'alternateUrls' => $alternateUrls,
-            'home' => $home,
-        ];
+        // Config overrides only apply to this call
+        return SEOMateHelper::withScopedSettings(static function() use ($config): array {
+            $context = array_merge(['seomate' => $config], Craft::$app->getView()->getTwig()->getGlobals());
+            $meta = SEOMate::getInstance()->meta->getContextMeta($context);
+            $canonicalUrl = SEOMate::getInstance()->urls->getCanonicalUrl($context);
+            $alternateUrls = SEOMate::getInstance()->urls->getAlternateUrls($context);
+            $home = SEOMate::getInstance()->urls->getHomeUrl();
+            return [
+                'meta' => $meta,
+                'canonicalUrl' => $canonicalUrl,
+                'alternateUrls' => $alternateUrls,
+                'home' => $home,
+            ];
+        });
     }
 }

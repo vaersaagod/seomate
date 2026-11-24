@@ -366,6 +366,10 @@ And to use some other element as the base element to get metadata from, or provi
 template doesn't have one, in the `element` key. And you can customize the canonicalUrl as needed. 
 And... more.
 
+Overrides only apply to the meta hook (or `craft.seomate.getMeta()` call) that receives them.
+`craft.seomate.getMeta()` doesn't pick up the `seomate` object from your template, so pass the
+same overrides to it if you need them there too.
+
 
 ---
 
@@ -437,8 +441,9 @@ and overriding settings as needed.
 
 ### cacheEnabled [bool]
 *Default: `'true'`*  
-Enables/disables caching of generated metadata. **The cached data will be automatically
-cleared when an element is saved**. To clear the metadata cache manually, Craft's "Clear Caches" CP utility can be used, or the core `clear-caches` CLI command.  
+Enables/disables caching of the metadata SEOMate gets from each element's field profile.
+Template overrides, `additionalMeta`, `defaultMeta`, image transforms and the site name are
+evaluated on every request. **The cached data will be automatically cleared when an element is saved**. To clear the metadata cache manually, Craft's "Clear Caches" CP utility can be used, or the core `clear-caches` CLI command.  
 
 ### cacheDuration [int|string]
 *Default: `3600`*  

@@ -38,6 +38,26 @@ use yii\base\InvalidConfigException;
 class SEOMateHelper
 {
     /**
+     * Settings that affect the element (field profile) meta, which is cached per element
+     *
+     * @var string[]
+     */
+    public const ELEMENT_META_SETTINGS = [
+        'fieldProfiles',
+        'profileMap',
+        'defaultProfile',
+        'metaPropertyTypes',
+        'validImageExtensions',
+    ];
+
+    /**
+     * Whether any of the ELEMENT_META_SETTINGS are currently overridden
+     *
+     * @var bool
+     */
+    private static bool $_elementMetaSettingsOverridden = false;
+
+    /**
      * Updates Settings model with override values
      */
     public static function updateSettings(Settings $settings, array $overrides): void
@@ -51,7 +71,40 @@ class SEOMateHelper
             }
 
             $settings[$key] = $val;
+
+            if (in_array($key, self::ELEMENT_META_SETTINGS, true)) {
+                self::$_elementMetaSettingsOverridden = true;
+            }
         }
+    }
+
+    /**
+     * Runs $callback, and restores the plugin settings afterwards. Overrides applied with
+     * updateSettings() inside the callback only apply to that callback.
+     *
+     * @param callable $callback
+     * @return mixed
+     */
+    public static function withScopedSettings(callable $callback): mixed
+    {
+        $settings = SEOMate::getInstance()->getSettings();
+        $snapshot = $settings->getAttributes();
+        $elementMetaSettingsOverridden = self::$_elementMetaSettingsOverridden;
+
+        try {
+            return $callback();
+        } finally {
+            $settings->setAttributes($snapshot, false);
+            self::$_elementMetaSettingsOverridden = $elementMetaSettingsOverridden;
+        }
+    }
+
+    /**
+     * Returns true if any of the settings that affect element meta are currently overridden
+     */
+    public static function getIsElementMetaSettingsOverridden(): bool
+    {
+        return self::$_elementMetaSettingsOverridden;
     }
 
     /**

@@ -49,19 +49,12 @@ class MetaService extends Component
             $element = $craft->urlManager->getMatchedElement();
         }
 
-        // Check if we have a cache (single call to avoid TOCTOU race condition)
-        if ($element) {
-            $cached = CacheHelper::getMetaCacheForElement($element);
-            if (is_array($cached)) {
-                return $cached;
-            }
-        }
-
         $meta = [];
 
-        // Get element meta data
+        // Get element meta data. Only this element layer is cached; everything below depends on
+        // the template and the current context, and is evaluated on every request.
         if ($element) {
-            $meta = $this->getElementMeta($element, $overrideObject);
+            $meta = $this->_getCachedElementMeta($element, $overrideObject);
         }
 
         // Additional meta data
@@ -99,11 +92,6 @@ class MetaService extends Component
         if ($settings->includeSitenameInTitle) {
             $meta = $this->addSitename($meta, $context, $settings);
         }
-        
-        // Cache it
-        if ($element) {
-            CacheHelper::setMetaCacheForElement($element, $meta);
-        }
 
         return $meta;
     }
@@ -122,15 +110,7 @@ class MetaService extends Component
             SEOMateHelper::updateSettings($settings, $overrides['config']);
         }
 
-        if ($overrides && isset($overrides['profile'])) {
-            $profile = $overrides['profile'];
-        } else {
-            $profile = SEOMateHelper::getElementProfile($element, $settings);
-        }
-
-        if ($profile === null) {
-            $profile = $settings->defaultProfile ?? null;
-        }
+        $profile = $this->_getElementProfile($element, $overrides, $settings);
 
         $meta = [];
 
@@ -496,6 +476,90 @@ class MetaService extends Component
                 $meta[$key] = $isClosureResult
                     ? (string)($value ?? '')
                     : SEOMateHelper::renderString($value, $context);
+            }
+        }
+
+        return $meta;
+    }
+
+    /**
+     * Gets the element meta data, from the cache when possible. Only this element layer
+     * (the field profile values) is cached, keyed by site, element and profile.
+     */
+    private function _getCachedElementMeta(Element $element, ?array $overrides): array
+    {
+        $settings = SEOMate::getInstance()->getSettings();
+        $profile = $this->_getElementProfile($element, $overrides, $settings);
+
+        // Nothing to cache without a profile. If the settings that the element meta depends on
+        // are overridden, the result can't be shared with other calls.
+        if (!$profile || !isset($settings->fieldProfiles[$profile]) || SEOMateHelper::getIsElementMetaSettingsOverridden()) {
+            return $this->getElementMeta($element, $overrides);
+        }
+
+        $cached = CacheHelper::getElementMetaCache($element, $profile);
+
+        if ($cached !== null) {
+            return $this->_hydrateElementMeta($cached);
+        }
+
+        $meta = $this->getElementMeta($element, $overrides);
+
+        CacheHelper::setElementMetaCache($element, $profile, $this->_dehydrateElementMeta($meta));
+
+        return $meta;
+    }
+
+    /**
+     * Returns the field profile to use for an element
+     */
+    private function _getElementProfile(Element $element, ?array $overrides, Settings $settings): ?string
+    {
+        if ($overrides && isset($overrides['profile'])) {
+            return $overrides['profile'];
+        }
+
+        return SEOMateHelper::getElementProfile($element, $settings) ?? $settings->defaultProfile ?? null;
+    }
+
+    /**
+     * Replaces assets in element meta data with references, for caching
+     */
+    private function _dehydrateElementMeta(array $meta): array
+    {
+        return array_map(static fn(mixed $value): mixed => $value instanceof Asset
+            ? ['assetId' => $value->id, 'siteId' => $value->siteId]
+            : $value, $meta);
+    }
+
+    /**
+     * Replaces asset references in cached element meta data with the assets
+     */
+    private function _hydrateElementMeta(array $meta): array
+    {
+        $assetIdsBySite = [];
+
+        foreach ($meta as $value) {
+            if (is_array($value) && isset($value['assetId'], $value['siteId'])) {
+                $assetIdsBySite[$value['siteId']][] = $value['assetId'];
+            }
+        }
+
+        if (empty($assetIdsBySite)) {
+            return $meta;
+        }
+
+        $assets = [];
+
+        foreach ($assetIdsBySite as $siteId => $assetIds) {
+            foreach (Asset::find()->id(array_unique($assetIds))->siteId($siteId)->all() as $asset) {
+                $assets[$siteId . ':' . $asset->id] = $asset;
+            }
+        }
+
+        foreach ($meta as $key => $value) {
+            if (is_array($value) && isset($value['assetId'], $value['siteId'])) {
+                $meta[$key] = $assets[$value['siteId'] . ':' . $value['assetId']] ?? '';
             }
         }
 
