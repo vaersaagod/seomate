@@ -371,7 +371,7 @@ class CacheHelper
 
     /**
      * Returns the cache duration in seconds, capped by the duration Craft collected for the source
-     * elements when that comes from an element's expiry date
+     * elements
      *
      * @param int|null $sourceDuration
      * @return int
@@ -385,13 +385,8 @@ class CacheHelper
             return $cacheDuration;
         }
 
-        // Without an expiring source element, Craft reports its own general cacheDuration. Only a
-        // shorter duration comes from an element's expiry date.
-        $generalCacheDuration = ConfigHelper::durationInSeconds(Craft::$app->getConfig()->getGeneral()->cacheDuration);
-        if ($generalCacheDuration && $sourceDuration >= $generalCacheDuration) {
-            return $cacheDuration;
-        }
-
+        // Craft caps the duration at its own cacheDuration setting, so the expiry date of a source
+        // element can't be told apart from that cap. Never cache for longer than Craft reports.
         return $cacheDuration > 0 ? min($cacheDuration, $sourceDuration) : $sourceDuration;
     }
 

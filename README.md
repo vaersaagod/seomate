@@ -452,7 +452,8 @@ To skip the cache for a particular template, set `cacheEnabled` to `false` in th
 
 ### cacheDuration [int|string]
 *Default: `3600`*  
-Duration of meta cache in seconds. Can be set to an integer (seconds), or a valid PHP date interval string (e.g. 'PT1H').  
+Duration of meta cache in seconds. Can be set to an integer (seconds), or a valid PHP date interval string (e.g. 'PT1H').
+Cached meta data and sitemaps are never kept longer than Craft's own [`cacheDuration`](https://craftcms.com/docs/5.x/reference/config/general.html#cacheduration) setting.  
 
 ### previewEnabled [bool|array]
 *Default: `true`*  
