@@ -67,6 +67,11 @@ class SitemapController extends Controller
             throw new NotFoundHttpException();
         }
 
+        // Only sitemaps that are configured
+        if (empty(SEOMate::getInstance()->getSettings()->sitemapConfig['elements'][$handle])) {
+            throw new NotFoundHttpException();
+        }
+
         return $this->returnXml(
             SEOMate::getInstance()->sitemap->elements($handle, (int)$page)
         );
