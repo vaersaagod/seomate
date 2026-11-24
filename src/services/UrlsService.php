@@ -67,6 +67,11 @@ class UrlsService extends Component
             }
 
             $path = strip_tags(html_entity_decode($craft->getRequest()->getPathInfo(), ENT_NOQUOTES, 'UTF-8'));
+
+            // Make sure the path is always treated as a path on the current site
+            if (UrlHelper::isAbsoluteUrl($path) || UrlHelper::isProtocolRelativeUrl($path)) {
+                $path = str_replace(':', '%3A', ltrim($path, '/'));
+            }
         }
 
         $page = Craft::$app->getRequest()->getPageNum();
