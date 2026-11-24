@@ -19,6 +19,7 @@ use craft\events\RegisterUrlRulesEvent;
 use craft\helpers\UrlHelper;
 use craft\services\Elements;
 use craft\utilities\ClearCaches;
+use craft\web\Request;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
 use craft\web\View;
@@ -209,6 +210,22 @@ class SEOMate extends Plugin
      */
     public function onRegisterMetaHook(array &$context): string
     {
+
+        // SEOMate overrides are meant to be set by the template, not taken from request params.
+        // Drop any `seomate`/`seomatePreviewElement` context value that is identical to the
+        // matching request param, so that overrides stay under the template author's control.
+        $request = Craft::$app->getRequest();
+        $requestVariables = $request instanceof Request ? $request->getParam('variables') : null;
+        if (is_array($requestVariables)) {
+            foreach (['seomate', 'seomatePreviewElement'] as $injectedKey) {
+                if (
+                    isset($context[$injectedKey], $requestVariables[$injectedKey])
+                    && $context[$injectedKey] === $requestVariables[$injectedKey]
+                ) {
+                    unset($context[$injectedKey]);
+                }
+            }
+        }
 
         if (isset($context['seomatePreviewElement'])) {
             $context['seomate']['element'] = $context['seomate']['element'] ?? $context['seomatePreviewElement'];

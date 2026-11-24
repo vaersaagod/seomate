@@ -42,7 +42,14 @@ class SEOMateHelper
      */
     public static function updateSettings(Settings $settings, array $overrides): void
     {
+        $allowedKeys = $settings->attributes();
+
         foreach ($overrides as $key => $val) {
+            // Only apply overrides that correspond to a declared setting; ignore any other keys.
+            if (!in_array($key, $allowedKeys, true)) {
+                continue;
+            }
+
             $settings[$key] = $val;
         }
     }
