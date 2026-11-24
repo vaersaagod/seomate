@@ -9,8 +9,10 @@
 namespace vaersaagod\seomate\helpers;
 
 use Craft;
+use craft\elements\Asset;
 use craft\elements\Entry;
 use craft\helpers\ConfigHelper;
+use craft\web\Request;
 
 use vaersaagod\seomate\SEOMate;
 
@@ -40,6 +42,11 @@ class CacheHelper
      * @var string
      */
     public const ELEMENT_KEY_PREFIX = 'seomate_meta_element';
+
+    /**
+     * @var string
+     */
+    public const TRANSFORM_KEY_PREFIX = 'seomate_transform';
 
     /**
      * @var string
@@ -110,19 +117,21 @@ class CacheHelper
     }
 
     /**
-     * Returns the cached element (field profile) meta data for an element and profile, or null on cache miss
+     * Returns the cached meta data (field profile values and additional meta data) for an element,
+     * profile and template context, or null on cache miss
      *
      * @param $element
      * @param string $profile
+     * @param string $contextHash
      * @return array|null
      * @throws \yii\web\BadRequestHttpException
      */
-    public static function getElementMetaCache($element, string $profile): ?array
+    public static function getElementMetaCache($element, string $profile, string $contextHash): ?array
     {
         if (!self::getIsCacheEnabled()) {
             return null;
         }
-        $cached = Craft::$app->getCache()?->get(self::getElementMetaKey($element, $profile));
+        $cached = Craft::$app->getCache()?->get(self::getElementMetaKey($element, $profile, $contextHash));
         return is_array($cached) ? $cached : null;
     }
 
@@ -138,10 +147,12 @@ class CacheHelper
     }
 
     /**
-     * Caches the element (field profile) meta data for an element and profile
+     * Caches the meta data (field profile values and additional meta data) for an element, profile
+     * and template context
      *
      * @param $element
      * @param string $profile
+     * @param string $contextHash
      * @param array $meta
      * @param TagDependency|null $sourceDependency Craft's cache tags for the elements the meta data was read from
      * @param int|null $sourceDuration Craft's cache duration for the elements the meta data was read from
@@ -149,7 +160,7 @@ class CacheHelper
      * @throws InvalidConfigException
      * @throws \yii\web\BadRequestHttpException
      */
-    public static function setElementMetaCache($element, string $profile, array $meta, ?TagDependency $sourceDependency = null, ?int $sourceDuration = null): void
+    public static function setElementMetaCache($element, string $profile, string $contextHash, array $meta, ?TagDependency $sourceDependency = null, ?int $sourceDuration = null): void
     {
         if (!self::getIsCacheEnabled()) {
             return;
@@ -163,7 +174,46 @@ class CacheHelper
             ], $sourceDependency),
         ]);
 
-        Craft::$app->getCache()?->set(self::getElementMetaKey($element, $profile), $meta, self::getCacheDuration($sourceDuration), $dependency);
+        Craft::$app->getCache()?->set(self::getElementMetaKey($element, $profile, $contextHash), $meta, self::getCacheDuration($sourceDuration), $dependency);
+    }
+
+    /**
+     * Returns the cached transformed URLs for an asset, keyed by transform hash
+     *
+     * @param Asset $asset
+     * @return array<string, string>
+     * @throws \yii\web\BadRequestHttpException
+     */
+    public static function getTransformedUrlsCache(Asset $asset): array
+    {
+        if (!self::getIsCacheEnabled()) {
+            return [];
+        }
+        $cached = Craft::$app->getCache()?->get(self::getTransformKey($asset));
+        return is_array($cached) ? $cached : [];
+    }
+
+    /**
+     * Caches the transformed URLs for an asset, keyed by transform hash. The key includes the asset's
+     * update and file modification dates, so saving or replacing the asset leaves the entry unused.
+     *
+     * @param Asset $asset
+     * @param array<string, string> $urls
+     * @return void
+     * @throws InvalidConfigException
+     * @throws \yii\web\BadRequestHttpException
+     */
+    public static function setTransformedUrlsCache(Asset $asset, array $urls): void
+    {
+        if (empty($urls) || !self::getIsCacheEnabled()) {
+            return;
+        }
+
+        $dependency = new TagDependency([
+            'tags' => [self::SEOMATE_TAG],
+        ]);
+
+        Craft::$app->getCache()?->set(self::getTransformKey($asset), $urls, self::getCacheDuration(), $dependency);
     }
 
     /**
@@ -363,16 +413,31 @@ class CacheHelper
     }
 
     /**
-     * Creates key for element (field profile) meta
+     * Creates key for element meta, per site, element, profile, page number and template context
      *
      * @param $element
      * @param string $profile
+     * @param string $contextHash
      * @return string
      */
-    private static function getElementMetaKey($element, string $profile): string
+    private static function getElementMetaKey($element, string $profile, string $contextHash): string
     {
         $site = Craft::$app->getSites()->getSiteById($element->siteId, true);
-        return self::ELEMENT_KEY_PREFIX . '_' . ($site->handle ?? 'unknown') . '_' . $element->id . '_profile_' . $profile;
+        $request = Craft::$app->getRequest();
+        $pageNum = $request instanceof Request ? $request->getPageNum() : 1;
+        return self::ELEMENT_KEY_PREFIX . '_' . ($site->handle ?? 'unknown') . '_' . $element->id . '_profile_' . $profile . '_page_' . $pageNum . '_' . $contextHash;
+    }
+
+    /**
+     * Creates key for an asset's transformed URLs
+     *
+     * @param Asset $asset
+     * @return string
+     */
+    private static function getTransformKey(Asset $asset): string
+    {
+        return self::TRANSFORM_KEY_PREFIX . '_' . $asset->id . '_site' . $asset->siteId
+            . '_' . ($asset->dateUpdated?->getTimestamp() ?? 0) . '_' . ($asset->dateModified?->getTimestamp() ?? 0);
     }
 
     /**

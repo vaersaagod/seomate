@@ -13,6 +13,7 @@ use Craft;
 use craft\base\Component;
 use craft\base\Element;
 use craft\elements\Asset;
+use craft\elements\GlobalSet;
 use craft\errors\SiteNotFoundException;
 use craft\models\ImageTransform;
 use spacecatninja\imagerx\ImagerX;
@@ -48,19 +49,15 @@ class MetaService extends Component
             $element = SEOMateHelper::getMatchedElementForMeta();
         }
 
-        $meta = [];
-
-        // Get element meta data. Only this element layer is cached; everything below depends on
-        // the template and the current context, and is evaluated on every request.
+        // Get element meta data and additional meta data. For elements, this is cached per element,
+        // page and template; everything below depends on the template's overrides, and is evaluated
+        // on every request (with transformed image URLs cached separately).
         if ($element) {
-            $meta = $this->_getCachedElementMeta($element, $overrideObject);
+            $meta = $this->_getCachedElementMeta($element, $overrideObject, $context);
+        } else {
+            $meta = $this->_getElementAndAdditionalMeta(null, $overrideObject, $context);
         }
 
-        // Additional meta data
-        if (!empty($settings->additionalMeta)) {
-            $meta = $this->processAdditionalMeta($meta, $context, $settings);
-        }
-        
         // Overwrite with pre-generated values from template
         if ($overrideObject && isset($overrideObject['meta'])) {
             $this->overrideMeta($meta, $overrideObject['meta']);
@@ -193,15 +190,16 @@ class MetaService extends Component
         }
 
         $imageTransformMap = $settings->imageTransformMap;
+        $cachedUrls = [];
 
         foreach ($imageTransformMap as $key => $value) {
             if (isset($meta[$key]) && $meta[$key] !== '') {
                 $transform = $value;
                 $asset = $meta[$key];
-                
+
                 if ($asset) {
                     try {
-                        $meta[$key] = $this->getTransformedUrl($asset, $transform, $settings);
+                        $meta[$key] = $this->_getCachedTransformedUrl($asset, $transform, $settings, $cachedUrls);
                     } catch (\Throwable $throwable) {
                         Craft::error($throwable->getMessage(), __METHOD__);
                     }
@@ -238,6 +236,8 @@ class MetaService extends Component
             }
         }
 
+        $this->_saveTransformedUrls($cachedUrls);
+
         return $meta;
     }
 
@@ -254,12 +254,11 @@ class MetaService extends Component
             $settings = SEOMate::getInstance()->getSettings();
         }
 
-        $plugins = Craft::$app->getPlugins();
-        $imagerPlugin = $plugins->getPlugin('imager-x');
-        
+        $imagerPlugin = Craft::$app->getPlugins()->getPlugin('imager-x');
+
         $transformedUrl = '';
 
-        if ($settings->useImagerIfInstalled && $imagerPlugin instanceof ImagerX) {
+        if ($this->_getUseImager($settings) && $imagerPlugin instanceof ImagerX) {
             try {
                 $transformedAsset = $imagerPlugin->imagerx->transformImage($asset, $transform, [], []);
 
@@ -482,21 +481,38 @@ class MetaService extends Component
     }
 
     /**
-     * Gets the element meta data, from the cache when possible. Only this element layer
-     * (the field profile values) is cached, keyed by site, element and profile.
+     * Gets the element meta data and additional meta data
      */
-    private function _getCachedElementMeta(Element $element, ?array $overrides): array
+    private function _getElementAndAdditionalMeta(?Element $element, ?array $overrides, array $context): array
     {
-        $settings = SEOMate::getInstance()->getSettings();
-        $profile = $this->_getElementProfile($element, $overrides, $settings);
+        $meta = $element ? $this->getElementMeta($element, $overrides) : [];
 
-        // Nothing to cache without a profile. If the settings that the element meta depends on
-        // are overridden, the result can't be shared with other calls.
-        if (!$profile || !isset($settings->fieldProfiles[$profile]) || SEOMateHelper::getIsElementMetaSettingsOverridden()) {
-            return $this->getElementMeta($element, $overrides);
+        $settings = SEOMate::getInstance()->getSettings();
+
+        if (!empty($settings->additionalMeta)) {
+            $meta = $this->processAdditionalMeta($meta, $context, $settings);
         }
 
-        $cached = CacheHelper::getElementMetaCache($element, $profile);
+        return $meta;
+    }
+
+    /**
+     * Gets the element meta data and additional meta data, from the cache when possible. It's cached
+     * per site, element, profile, page number and template context (the names of the template's variables).
+     */
+    private function _getCachedElementMeta(Element $element, ?array $overrides, array $context): array
+    {
+        // If the settings that this meta data depends on are overridden, the result can't be shared with other calls
+        if (SEOMateHelper::getIsCachedMetaSettingsOverridden()) {
+            return $this->_getElementAndAdditionalMeta($element, $overrides, $context);
+        }
+
+        $settings = SEOMate::getInstance()->getSettings();
+        $profile = $this->_getElementProfile($element, $overrides, $settings);
+        $profile = is_string($profile) ? $profile : '';
+        $contextHash = $this->_getContextHash($context);
+
+        $cached = CacheHelper::getElementMetaCache($element, $profile, $contextHash);
 
         if ($cached !== null) {
             return $this->_hydrateElementMeta($cached);
@@ -509,14 +525,98 @@ class MetaService extends Component
 
         try {
             $elementsService->collectCacheInfoForElement($element);
-            $meta = $this->getElementMeta($element, $overrides);
+
+            // Additional meta data is often read from global sets, which are already loaded
+            foreach ($context as $value) {
+                if ($value instanceof GlobalSet) {
+                    $elementsService->collectCacheInfoForElement($value);
+                }
+            }
+
+            $meta = $this->_getElementAndAdditionalMeta($element, $overrides, $context);
         } finally {
             [$sourceDependency, $sourceDuration] = $elementsService->stopCollectingCacheInfo();
         }
 
-        CacheHelper::setElementMetaCache($element, $profile, $this->_dehydrateElementMeta($meta), $sourceDependency, $sourceDuration);
+        CacheHelper::setElementMetaCache($element, $profile, $contextHash, $this->_dehydrateElementMeta($meta), $sourceDependency, $sourceDuration);
 
         return $meta;
+    }
+
+    /**
+     * Returns a hash of the names of the template context's variables, so that an element rendered
+     * by different templates (or through `craft.seomate.getMeta()`) gets separate cache entries
+     */
+    private function _getContextHash(array $context): string
+    {
+        $keys = array_map('strval', array_keys($context));
+        sort($keys);
+
+        return md5(implode(',', $keys));
+    }
+
+    /**
+     * Gets the transformed URL for an image, from the cache when possible. Transformed URLs are cached
+     * per asset (one cache entry with all its transforms), and $cachedUrls collects them for the current
+     * call, so that they can be saved with _saveTransformedUrls().
+     *
+     * @throws SiteNotFoundException
+     */
+    private function _getCachedTransformedUrl(Asset|string $asset, array $transform, Settings $settings, array &$cachedUrls): string
+    {
+        if (!$asset instanceof Asset || !CacheHelper::getIsCacheEnabled()) {
+            return $this->getTransformedUrl($asset, $transform, $settings);
+        }
+
+        $transformKey = json_encode([$transform, $this->_getUseImager($settings)]);
+
+        if ($transformKey === false) {
+            return $this->getTransformedUrl($asset, $transform, $settings);
+        }
+
+        $transformHash = md5($transformKey);
+        $assetKey = $asset->siteId . ':' . $asset->id;
+
+        if (!isset($cachedUrls[$assetKey])) {
+            $cachedUrls[$assetKey] = [
+                'asset' => $asset,
+                'urls' => CacheHelper::getTransformedUrlsCache($asset),
+                'changed' => false,
+            ];
+        }
+
+        if (isset($cachedUrls[$assetKey]['urls'][$transformHash])) {
+            return $cachedUrls[$assetKey]['urls'][$transformHash];
+        }
+
+        $url = $this->getTransformedUrl($asset, $transform, $settings);
+
+        if ($url !== '') {
+            $cachedUrls[$assetKey]['urls'][$transformHash] = $url;
+            $cachedUrls[$assetKey]['changed'] = true;
+        }
+
+        return $url;
+    }
+
+    /**
+     * Saves the transformed URLs collected by _getCachedTransformedUrl() that weren't cached yet
+     */
+    private function _saveTransformedUrls(array $cachedUrls): void
+    {
+        foreach ($cachedUrls as $cached) {
+            if ($cached['changed']) {
+                CacheHelper::setTransformedUrlsCache($cached['asset'], $cached['urls']);
+            }
+        }
+    }
+
+    /**
+     * Returns true if images are transformed with Imager X
+     */
+    private function _getUseImager(Settings $settings): bool
+    {
+        return $settings->useImagerIfInstalled && Craft::$app->getPlugins()->getPlugin('imager-x') instanceof ImagerX;
     }
 
     /**

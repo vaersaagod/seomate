@@ -233,7 +233,7 @@ class SEOMate extends Plugin
 
         // Config overrides only apply to this hook invocation, including the meta template render
         return SEOMateHelper::withScopedSettings(function() use (&$context): string {
-            $meta = $this->meta->getContextMeta($context);
+            $meta = $this->meta->getContextMeta(SEOMateHelper::getTemplateProvidedContext($context));
             $canonicalUrl = $this->urls->getCanonicalUrl($context);
             $alternateUrls = $this->urls->getAlternateUrls($context);
             $home = $this->urls->getHomeUrl();

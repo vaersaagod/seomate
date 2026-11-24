@@ -441,11 +441,14 @@ and overriding settings as needed.
 
 ### cacheEnabled [bool]
 *Default: `'true'`*  
-Enables/disables caching of the metadata SEOMate gets from each element's field profile.
-Template overrides, `additionalMeta`, `defaultMeta`, image transforms and the site name are
-evaluated on every request. **The cached data will be automatically cleared when an element is saved**,
-or when an element that the metadata or sitemaps were read from is saved, deleted or restored. It's also
+Enables/disables caching of the metadata SEOMate gets from each element's field profile and from
+`additionalMeta`, and of transformed image URLs. The metadata is cached per element, page and template.
+Template overrides, `defaultMeta` and the site name are evaluated on every request. **The cached data will be automatically cleared when an element is saved**,
+or when an element that the metadata or sitemaps were read from (including global sets in the template context) is saved, deleted or restored. It's also
 never kept past the expiry date of any of those elements. To clear the metadata cache manually, Craft's "Clear Caches" CP utility can be used, or the core `clear-caches` CLI command.  
+
+Since `additionalMeta` is cached, it shouldn't output values that vary by user or by request (other than the page number).
+To skip the cache for a particular template, set `cacheEnabled` to `false` in the template's `seomate.config` override.  
 
 ### cacheDuration [int|string]
 *Default: `3600`*  
@@ -759,6 +762,12 @@ function are output as-is.
 In the example below, some properties are plain text (`og:type` and `twitter:card`),
 some contains twig (for instance `fb:profile_id`), and for `og:see_also` we provide
 a function that returns an array. 
+
+When `cacheEnabled` is `true`, additional meta data for an element is cached together with its
+field profile values, per element, page and template. It's cleared when the element, an element
+it was read from or a global set in the template context is saved, so functions with heavier logic
+only run when the cache is empty. Values that vary by user or by request shouldn't be used here
+while caching is enabled (see [cacheEnabled](#cacheenabled-bool)).
 
 ```php
 'additionalMeta' => [

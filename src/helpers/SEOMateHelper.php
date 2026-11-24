@@ -20,6 +20,7 @@ use craft\elements\Entry;
 use craft\elements\User;
 use craft\errors\SiteNotFoundException;
 use craft\helpers\UrlHelper;
+use craft\web\Request;
 
 use Illuminate\Support\Collection;
 
@@ -38,24 +39,26 @@ use yii\base\InvalidConfigException;
 class SEOMateHelper
 {
     /**
-     * Settings that affect the element (field profile) meta, which is cached per element
+     * Settings that affect the meta data that is cached per element (the field profile values
+     * and additional meta data)
      *
      * @var string[]
      */
-    public const ELEMENT_META_SETTINGS = [
+    public const CACHED_META_SETTINGS = [
         'fieldProfiles',
         'profileMap',
         'defaultProfile',
         'metaPropertyTypes',
         'validImageExtensions',
+        'additionalMeta',
     ];
 
     /**
-     * Whether any of the ELEMENT_META_SETTINGS are currently overridden
+     * Whether any of the CACHED_META_SETTINGS are currently overridden
      *
      * @var bool
      */
-    private static bool $_elementMetaSettingsOverridden = false;
+    private static bool $_cachedMetaSettingsOverridden = false;
 
     /**
      * Updates Settings model with override values
@@ -72,8 +75,8 @@ class SEOMateHelper
 
             $settings[$key] = $val;
 
-            if (in_array($key, self::ELEMENT_META_SETTINGS, true)) {
-                self::$_elementMetaSettingsOverridden = true;
+            if (in_array($key, self::CACHED_META_SETTINGS, true)) {
+                self::$_cachedMetaSettingsOverridden = true;
             }
         }
     }
@@ -89,22 +92,58 @@ class SEOMateHelper
     {
         $settings = SEOMate::getInstance()->getSettings();
         $snapshot = $settings->getAttributes();
-        $elementMetaSettingsOverridden = self::$_elementMetaSettingsOverridden;
+        $cachedMetaSettingsOverridden = self::$_cachedMetaSettingsOverridden;
 
         try {
             return $callback();
         } finally {
             $settings->setAttributes($snapshot, false);
-            self::$_elementMetaSettingsOverridden = $elementMetaSettingsOverridden;
+            self::$_cachedMetaSettingsOverridden = $cachedMetaSettingsOverridden;
         }
     }
 
     /**
-     * Returns true if any of the settings that affect element meta are currently overridden
+     * Returns true if any of the settings that affect the meta data cached per element are currently overridden
      */
-    public static function getIsElementMetaSettingsOverridden(): bool
+    public static function getIsCachedMetaSettingsOverridden(): bool
     {
-        return self::$_elementMetaSettingsOverridden;
+        return self::$_cachedMetaSettingsOverridden;
+    }
+
+    /**
+     * Returns the template context with only the values that the template itself provides. Values
+     * that are identical to the matching request param are replaced by the global of the same name,
+     * or left out. Meta data computed from the context can be cached and shared between requests.
+     *
+     * @param array $context
+     * @return array
+     */
+    public static function getTemplateProvidedContext(array $context): array
+    {
+        $request = Craft::$app->getRequest();
+        $requestVariables = $request instanceof Request ? $request->getParam('variables') : null;
+
+        if (!is_array($requestVariables) || empty($requestVariables)) {
+            return $context;
+        }
+
+        $globals = null;
+
+        foreach ($requestVariables as $key => $value) {
+            if (!array_key_exists($key, $context) || $context[$key] !== $value) {
+                continue;
+            }
+
+            $globals ??= Craft::$app->getView()->getTwig()->getGlobals();
+
+            if (array_key_exists($key, $globals)) {
+                $context[$key] = $globals[$key];
+            } else {
+                unset($context[$key]);
+            }
+        }
+
+        return $context;
     }
 
     /**
