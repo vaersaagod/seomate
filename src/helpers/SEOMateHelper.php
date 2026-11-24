@@ -116,10 +116,12 @@ class SEOMateHelper
      * or left out. Meta data computed from the context can be cached and shared between requests.
      *
      * @param array $context
+     * @param bool|null $changed Set to true if any value was replaced or left out
      * @return array
      */
-    public static function getTemplateProvidedContext(array $context): array
+    public static function getTemplateProvidedContext(array $context, ?bool &$changed = null): array
     {
+        $changed = false;
         $request = Craft::$app->getRequest();
         $requestVariables = $request instanceof Request ? $request->getParam('variables') : null;
 
@@ -135,6 +137,7 @@ class SEOMateHelper
             }
 
             $globals ??= Craft::$app->getView()->getTwig()->getGlobals();
+            $changed = true;
 
             if (array_key_exists($key, $globals)) {
                 $context[$key] = $globals[$key];

@@ -81,6 +81,9 @@ class CacheHelper
     /** @var bool */
     private static bool $_requestAllowsCache;
 
+    /** @var bool */
+    private static bool $_writesDisabled = false;
+
     /**
      * @return bool
      * @throws \yii\web\BadRequestHttpException
@@ -105,6 +108,24 @@ class CacheHelper
 
         // Never read or write caches while an error page is being rendered
         return self::$_requestAllowsCache && Craft::$app->getErrorHandler()->exception === null;
+    }
+
+    /**
+     * Runs $callback without writing to SEOMate's caches. Cached data is still read.
+     *
+     * @param callable $callback
+     * @return mixed
+     */
+    public static function withoutCacheWrites(callable $callback): mixed
+    {
+        $writesDisabled = self::$_writesDisabled;
+        self::$_writesDisabled = true;
+
+        try {
+            return $callback();
+        } finally {
+            self::$_writesDisabled = $writesDisabled;
+        }
     }
 
     /**
@@ -162,7 +183,7 @@ class CacheHelper
      */
     public static function setElementMetaCache($element, string $profile, string $contextHash, array $meta, ?TagDependency $sourceDependency = null, ?int $sourceDuration = null): void
     {
-        if (!self::getIsCacheEnabled()) {
+        if (!self::getIsCacheWriteEnabled()) {
             return;
         }
 
@@ -205,7 +226,7 @@ class CacheHelper
      */
     public static function setTransformedUrlsCache(Asset $asset, array $urls): void
     {
-        if (empty($urls) || !self::getIsCacheEnabled()) {
+        if (empty($urls) || !self::getIsCacheWriteEnabled()) {
             return;
         }
 
@@ -269,7 +290,7 @@ class CacheHelper
      */
     public static function setCacheForSitemapIndex($siteId, $data, ?TagDependency $sourceDependency = null, ?int $sourceDuration = null): void
     {
-        if (!self::getIsCacheEnabled()) {
+        if (!self::getIsCacheWriteEnabled()) {
             return;
         }
 
@@ -356,7 +377,7 @@ class CacheHelper
      */
     public static function setCacheForElementSitemap($siteId, $data, $handle, $definition, $page, ?TagDependency $sourceDependency = null, ?int $sourceDuration = null): void
     {
-        if (!self::getIsCacheEnabled()) {
+        if (!self::getIsCacheWriteEnabled()) {
             return;
         }
 
@@ -367,6 +388,17 @@ class CacheHelper
         ]);
 
         Craft::$app->getCache()?->set(self::getElementSitemapKey($siteId, $handle, $page), $data, self::getCacheDuration($sourceDuration), $dependency);
+    }
+
+    /**
+     * Returns true if caching is enabled, and writes aren't disabled by withoutCacheWrites()
+     *
+     * @return bool
+     * @throws \yii\web\BadRequestHttpException
+     */
+    private static function getIsCacheWriteEnabled(): bool
+    {
+        return !self::$_writesDisabled && self::getIsCacheEnabled();
     }
 
     /**

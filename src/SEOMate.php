@@ -216,6 +216,7 @@ class SEOMate extends Plugin
         // matching request param, so that overrides stay under the template author's control.
         $request = Craft::$app->getRequest();
         $requestVariables = $request instanceof Request ? $request->getParam('variables') : null;
+        $contextChanged = false;
         if (is_array($requestVariables)) {
             foreach (['seomate', 'seomatePreviewElement'] as $injectedKey) {
                 if (
@@ -223,6 +224,7 @@ class SEOMate extends Plugin
                     && $context[$injectedKey] === $requestVariables[$injectedKey]
                 ) {
                     unset($context[$injectedKey]);
+                    $contextChanged = true;
                 }
             }
         }
@@ -232,8 +234,13 @@ class SEOMate extends Plugin
         }
 
         // Config overrides only apply to this hook invocation, including the meta template render
-        return SEOMateHelper::withScopedSettings(function() use (&$context): string {
-            $meta = $this->meta->getContextMeta(SEOMateHelper::getTemplateProvidedContext($context));
+        return SEOMateHelper::withScopedSettings(function() use (&$context, $contextChanged): string {
+            $metaContext = SEOMateHelper::getTemplateProvidedContext($context, $templateContextChanged);
+
+            // If any context values were left out or replaced, the meta data may differ from what other
+            // requests get for the same cache key, so it's only read from the cache, never written to it
+            $getMeta = fn(): array => $this->meta->getContextMeta($metaContext);
+            $meta = $contextChanged || $templateContextChanged ? CacheHelper::withoutCacheWrites($getMeta) : $getMeta();
             $canonicalUrl = $this->urls->getCanonicalUrl($context);
             $alternateUrls = $this->urls->getAlternateUrls($context);
             $home = $this->urls->getHomeUrl();
