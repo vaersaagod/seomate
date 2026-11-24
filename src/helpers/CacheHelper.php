@@ -91,6 +91,7 @@ class CacheHelper
                 !$request->getIsConsoleRequest() &&
                 !$request->getIsPreview() &&
                 !$request->getHadToken() &&
+                $request->getSiteToken() === null &&
                 ($request->getIsGet() || $request->getIsHead()) &&
                 !$request->getIsActionRequest();
         }
