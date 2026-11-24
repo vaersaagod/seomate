@@ -270,6 +270,9 @@ class MetaService extends Component
             } catch (\Throwable $throwable) {
                 Craft::error($throwable->getMessage(), __METHOD__);
             }
+        } elseif (is_string($asset)) {
+            // Without Imager X, only assets can be transformed. Image URLs are used as they are.
+            $transformedUrl = $asset;
         } else {
             $generateTransformsBeforePageLoad = Craft::$app->config->general->generateTransformsBeforePageLoad;
             Craft::$app->config->general->generateTransformsBeforePageLoad = true;
