@@ -502,9 +502,19 @@ class MetaService extends Component
             return $this->_hydrateElementMeta($cached);
         }
 
-        $meta = $this->getElementMeta($element, $overrides);
+        // Collect Craft's cache info for every element the meta data is read from, so that the cache
+        // is invalidated when any of them is saved, deleted or restored, and doesn't outlive their expiry
+        $elementsService = Craft::$app->getElements();
+        $elementsService->startCollectingCacheInfo();
 
-        CacheHelper::setElementMetaCache($element, $profile, $this->_dehydrateElementMeta($meta));
+        try {
+            $elementsService->collectCacheInfoForElement($element);
+            $meta = $this->getElementMeta($element, $overrides);
+        } finally {
+            [$sourceDependency, $sourceDuration] = $elementsService->stopCollectingCacheInfo();
+        }
+
+        CacheHelper::setElementMetaCache($element, $profile, $this->_dehydrateElementMeta($meta), $sourceDependency, $sourceDuration);
 
         return $meta;
     }

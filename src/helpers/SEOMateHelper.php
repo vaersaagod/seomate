@@ -331,6 +331,7 @@ class SEOMateHelper
 
             /** @var Entry[] $blocks */
             foreach ($blocks as $block) {
+                self::_collectCacheInfo($block);
 
                 if ($type === 'text') {
 
@@ -353,6 +354,7 @@ class SEOMateHelper
             foreach ($segments as $segment) {
                 if (!empty($fieldScope[$segment])) {
                     $fieldScope = $fieldScope[$segment];
+                    self::_collectCacheInfo($fieldScope);
                 } else {
                     return null;
                 }
@@ -601,5 +603,16 @@ class SEOMateHelper
         }
 
         return $url;
+    }
+
+    /**
+     * Registers an element that was read without running an element query (e.g. eager-loaded
+     * relations) with Craft's cache info collection, if one is in progress
+     */
+    private static function _collectCacheInfo(mixed $value): void
+    {
+        if ($value instanceof ElementInterface) {
+            Craft::$app->getElements()->collectCacheInfoForElement($value);
+        }
     }
 }

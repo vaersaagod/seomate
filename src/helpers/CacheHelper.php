@@ -143,28 +143,27 @@ class CacheHelper
      * @param $element
      * @param string $profile
      * @param array $meta
+     * @param TagDependency|null $sourceDependency Craft's cache tags for the elements the meta data was read from
+     * @param int|null $sourceDuration Craft's cache duration for the elements the meta data was read from
      * @return void
      * @throws InvalidConfigException
      * @throws \yii\web\BadRequestHttpException
      */
-    public static function setElementMetaCache($element, string $profile, array $meta): void
+    public static function setElementMetaCache($element, string $profile, array $meta, ?TagDependency $sourceDependency = null, ?int $sourceDuration = null): void
     {
         if (!self::getIsCacheEnabled()) {
             return;
         }
-        $settings = SEOMate::getInstance()->getSettings();
-
-        $cacheDuration = ConfigHelper::durationInSeconds($settings->cacheDuration);
 
         $dependency = new TagDependency([
-            'tags' => [
+            'tags' => self::mergeSourceTags([
                 self::SEOMATE_TAG,
                 self::ELEMENT_TAG,
                 self::getElementTag($element),
-            ],
+            ], $sourceDependency),
         ]);
 
-        Craft::$app->getCache()?->set(self::getElementMetaKey($element, $profile), $meta, $cacheDuration, $dependency);
+        Craft::$app->getCache()?->set(self::getElementMetaKey($element, $profile), $meta, self::getCacheDuration($sourceDuration), $dependency);
     }
 
     /**
@@ -321,6 +320,49 @@ class CacheHelper
         ]);
 
         Craft::$app->getCache()?->set(self::getElementSitemapKey($siteId, $handle, $page), $data, $cacheDuration, $dependency);
+    }
+
+    /**
+     * Returns the cache duration in seconds, capped by the duration Craft collected for the source
+     * elements when that comes from an element's expiry date
+     *
+     * @param int|null $sourceDuration
+     * @return int
+     * @throws InvalidConfigException
+     */
+    private static function getCacheDuration(?int $sourceDuration = null): int
+    {
+        $cacheDuration = ConfigHelper::durationInSeconds(SEOMate::getInstance()->getSettings()->cacheDuration);
+
+        if (!$sourceDuration) {
+            return $cacheDuration;
+        }
+
+        // Without an expiring source element, Craft reports its own general cacheDuration. Only a
+        // shorter duration comes from an element's expiry date.
+        $generalCacheDuration = ConfigHelper::durationInSeconds(Craft::$app->getConfig()->getGeneral()->cacheDuration);
+        if ($generalCacheDuration && $sourceDuration >= $generalCacheDuration) {
+            return $cacheDuration;
+        }
+
+        return $cacheDuration > 0 ? min($cacheDuration, $sourceDuration) : $sourceDuration;
+    }
+
+    /**
+     * Adds Craft's cache tags for the source elements, so that saving, deleting or restoring any of
+     * them invalidates the cache
+     *
+     * @param string[] $tags
+     * @param TagDependency|null $sourceDependency
+     * @return string[]
+     */
+    private static function mergeSourceTags(array $tags, ?TagDependency $sourceDependency): array
+    {
+        if ($sourceDependency === null) {
+            return $tags;
+        }
+
+        return array_values(array_unique(array_merge($tags, (array)$sourceDependency->tags)));
     }
 
     /**

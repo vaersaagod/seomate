@@ -443,7 +443,9 @@ and overriding settings as needed.
 *Default: `'true'`*  
 Enables/disables caching of the metadata SEOMate gets from each element's field profile.
 Template overrides, `additionalMeta`, `defaultMeta`, image transforms and the site name are
-evaluated on every request. **The cached data will be automatically cleared when an element is saved**. To clear the metadata cache manually, Craft's "Clear Caches" CP utility can be used, or the core `clear-caches` CLI command.  
+evaluated on every request. **The cached data will be automatically cleared when an element is saved**,
+or when an element that the metadata or sitemaps were read from is saved, deleted or restored. It's also
+never kept past the expiry date of any of those elements. To clear the metadata cache manually, Craft's "Clear Caches" CP utility can be used, or the core `clear-caches` CLI command.  
 
 ### cacheDuration [int|string]
 *Default: `3600`*  
