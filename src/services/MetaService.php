@@ -99,7 +99,7 @@ class MetaService extends Component
      * @param array|null $overrides
      *
      */
-    public function getElementMeta(Element $element, array $overrides = null): array
+    public function getElementMeta(Element $element, ?array $overrides = null): array
     {
         $settings = SEOMate::getInstance()->getSettings();
 
@@ -184,7 +184,7 @@ class MetaService extends Component
      * @param Settings|null $settings
      *
      */
-    public function transformMetaAssets(array $meta, Settings $settings = null): array
+    public function transformMetaAssets(array $meta, ?Settings $settings = null): array
     {
         if ($settings === null) {
             $settings = SEOMate::getInstance()->getSettings();
@@ -250,7 +250,7 @@ class MetaService extends Component
      *
      * @throws SiteNotFoundException
      */
-    public function getTransformedUrl(Asset|string $asset, array $transform, Settings $settings = null): string
+    public function getTransformedUrl(Asset|string $asset, array $transform, ?Settings $settings = null): string
     {
         if ($settings === null) {
             $settings = SEOMate::getInstance()->getSettings();
@@ -312,7 +312,7 @@ class MetaService extends Component
      *
      * @param null|Settings $settings
      */
-    public function autofillMeta(array $meta, Settings $settings = null): array
+    public function autofillMeta(array $meta, ?Settings $settings = null): array
     {
         if ($settings === null) {
             $settings = SEOMate::getInstance()->getSettings();
@@ -338,7 +338,7 @@ class MetaService extends Component
      * @param null|Settings $settings
      * @return array
      */
-    public function applyMetaRestrictions(array $meta, Settings $settings = null): array
+    public function applyMetaRestrictions(array $meta, ?Settings $settings = null): array
     {
         if ($settings === null) {
             $settings = SEOMate::getInstance()->getSettings();
@@ -382,7 +382,7 @@ class MetaService extends Component
      *
      * @param null|Settings $settings
      */
-    public function addSitename(array $meta, array $context, Settings $settings = null): array
+    public function addSitename(array $meta, array $context, ?Settings $settings = null): array
     {
         if ($settings === null) {
             $settings = SEOMate::getInstance()->getSettings();
@@ -426,7 +426,7 @@ class MetaService extends Component
      *
      * @param null|Settings $settings
      */
-    public function processDefaultMeta(array $meta, array $context = [], Settings $settings = null): array
+    public function processDefaultMeta(array $meta, array $context = [], ?Settings $settings = null): array
     {
         if ($settings === null) {
             $settings = SEOMate::getInstance()->getSettings();
@@ -447,7 +447,7 @@ class MetaService extends Component
      *
      * @param null|Settings $settings
      */
-    public function processAdditionalMeta(array $meta, array $context = [], Settings $settings = null): array
+    public function processAdditionalMeta(array $meta, array $context = [], ?Settings $settings = null): array
     {
         if ($settings === null) {
             $settings = SEOMate::getInstance()->getSettings();
