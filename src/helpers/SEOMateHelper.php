@@ -108,6 +108,25 @@ class SEOMateHelper
     }
 
     /**
+     * Returns the element matched by the current request, or false while an error page is being
+     * rendered (the matched element's own template didn't complete).
+     */
+    public static function getMatchedElementForMeta(): ElementInterface|false
+    {
+        $app = Craft::$app;
+
+        if ($app->getRequest()->getIsConsoleRequest()) {
+            return false;
+        }
+
+        if ($app->getErrorHandler()->exception !== null) {
+            return false;
+        }
+
+        return $app->getUrlManager()->getMatchedElement();
+    }
+
+    /**
      * Gets the profile to use from element and settings
      */
     public static function getElementProfile(Element $element, Settings $settings): ?string

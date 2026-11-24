@@ -34,7 +34,6 @@ class MetaService extends Component
      */
     public function getContextMeta(array $context): array
     {
-        $craft = Craft::$app;
         $settings = SEOMate::getInstance()->getSettings();
 
         $overrideObject = $context['seomate'] ?? null;
@@ -46,7 +45,7 @@ class MetaService extends Component
         if ($overrideObject && isset($overrideObject['element'])) {
             $element = $overrideObject['element'];
         } else {
-            $element = $craft->urlManager->getMatchedElement();
+            $element = SEOMateHelper::getMatchedElementForMeta();
         }
 
         $meta = [];

@@ -53,7 +53,7 @@ class UrlsService extends Component
         }
 
         /** @var Element $element */
-        $element = $overrideObject['element'] ?? $craft->urlManager->getMatchedElement();
+        $element = $overrideObject['element'] ?? SEOMateHelper::getMatchedElementForMeta();
 
         if ($element && $element->getUrl()) {
             $siteId = $element->siteId;
@@ -93,7 +93,6 @@ class UrlsService extends Component
      */
     public function getAlternateUrls($context): array
     {
-        $craft = Craft::$app;
         $settings = SEOMate::getInstance()->getSettings();
         $alternateUrls = [];
 
@@ -110,7 +109,7 @@ class UrlsService extends Component
         if ($overrideObject && isset($overrideObject['element'])) {
             $element = $overrideObject['element'];
         } else {
-            $element = $craft->urlManager->getMatchedElement();
+            $element = SEOMateHelper::getMatchedElementForMeta();
         }
 
         if (!$element instanceof ElementInterface || empty($element->canonicalId)) {
