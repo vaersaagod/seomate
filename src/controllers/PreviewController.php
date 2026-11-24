@@ -117,10 +117,16 @@ class PreviewController extends Controller
         // Render previews
         $view->setTemplateMode(View::TEMPLATE_MODE_CP);
 
-        return $this->renderTemplate('seomate/preview', [
+        $response = $this->renderTemplate('seomate/preview', [
             'element' => $element,
             'meta' => $meta,
         ]);
+
+        // Previews are per-user, so never let them be cached, whatever headers the element's
+        // page template has set
+        $this->response->setNoCacheHeaders();
+
+        return $response;
     }
 
     /**
