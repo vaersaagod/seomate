@@ -12,8 +12,8 @@ use aelvan\imager\Imager;
 use Craft;
 use craft\base\Component;
 use craft\base\Element;
+use craft\base\ElementInterface;
 use craft\elements\Asset;
-use craft\elements\GlobalSet;
 use craft\errors\SiteNotFoundException;
 use craft\models\ImageTransform;
 use spacecatninja\imagerx\ImagerX;
@@ -527,9 +527,10 @@ class MetaService extends Component
         try {
             $elementsService->collectCacheInfoForElement($element);
 
-            // Additional meta data is often read from global sets, which are already loaded
+            // Additional meta data is often read from elements that are already loaded, like global sets
+            // and preloaded singles
             foreach ($context as $value) {
-                if ($value instanceof GlobalSet) {
+                if ($value instanceof ElementInterface) {
                     $elementsService->collectCacheInfoForElement($value);
                 }
             }
