@@ -198,6 +198,32 @@ class CacheHelper
     }
 
     /**
+     * Returns null. Meta data is cached per profile and template context; use getElementMetaCache() instead.
+     *
+     * @param $element
+     * @return array|null
+     * @deprecated in 3.4.0. Always returns null.
+     */
+    public static function getMetaCacheForElement($element): ?array
+    {
+        Craft::$app->getDeprecator()->log(__METHOD__, '`CacheHelper::getMetaCacheForElement()` has been deprecated, and always returns null. Use `CacheHelper::getElementMetaCache()` instead.');
+        return null;
+    }
+
+    /**
+     * Does nothing. Meta data is cached per profile and template context; use setElementMetaCache() instead.
+     *
+     * @param $element
+     * @param $meta
+     * @return void
+     * @deprecated in 3.4.0. Does nothing.
+     */
+    public static function setMetaCacheForElement($element, $meta): void
+    {
+        Craft::$app->getDeprecator()->log(__METHOD__, '`CacheHelper::setMetaCacheForElement()` has been deprecated, and does nothing. Use `CacheHelper::setElementMetaCache()` instead.');
+    }
+
+    /**
      * Returns the cached transformed URLs for an asset, keyed by transform hash
      *
      * @param Asset $asset
