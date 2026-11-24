@@ -16,6 +16,7 @@ use craft\base\ElementInterface;
 use craft\elements\Asset;
 use craft\errors\SiteNotFoundException;
 use craft\models\ImageTransform;
+use craft\web\Request;
 use spacecatninja\imagerx\ImagerX;
 
 use vaersaagod\seomate\helpers\CacheHelper;
@@ -49,8 +50,8 @@ class MetaService extends Component
             $element = SEOMateHelper::getMatchedElementForMeta();
         }
 
-        // Get element meta data and additional meta data. For elements, this is cached per element,
-        // page and template; everything below depends on the template's overrides, and is evaluated
+        // Get element meta data and additional meta data. For elements, this is cached per element
+        // and template; everything below depends on the template's overrides, and is evaluated
         // on every request (with transformed image URLs cached separately).
         if ($element) {
             $meta = $this->_getCachedElementMeta($element, $overrideObject, $context);
@@ -499,12 +500,13 @@ class MetaService extends Component
 
     /**
      * Gets the element meta data and additional meta data, from the cache when possible. It's cached
-     * per site, element, profile, page number and template context (the names of the template's variables).
+     * per site, element, profile and template context (the names of the template's variables).
      */
     private function _getCachedElementMeta(Element $element, ?array $overrides, array $context): array
     {
-        // If the settings that this meta data depends on are overridden, the result can't be shared with other calls
-        if (SEOMateHelper::getIsCachedMetaSettingsOverridden()) {
+        // If the settings that this meta data depends on are overridden, the result can't be shared with
+        // other calls. Paginated pages after the first aren't cached, since any page number can be requested.
+        if (SEOMateHelper::getIsCachedMetaSettingsOverridden() || $this->_getIsPaginated()) {
             return $this->_getElementAndAdditionalMeta($element, $overrides, $context);
         }
 
@@ -543,6 +545,16 @@ class MetaService extends Component
         CacheHelper::setElementMetaCache($element, $profile, $contextHash, $this->_dehydrateElementMeta($meta), $sourceDependency, $sourceDuration);
 
         return $meta;
+    }
+
+    /**
+     * Returns true if the current request is for a paginated page after the first
+     */
+    private function _getIsPaginated(): bool
+    {
+        $request = Craft::$app->getRequest();
+
+        return $request instanceof Request && $request->getPageNum() > 1;
     }
 
     /**

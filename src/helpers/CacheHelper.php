@@ -12,7 +12,6 @@ use Craft;
 use craft\elements\Asset;
 use craft\elements\Entry;
 use craft\helpers\ConfigHelper;
-use craft\web\Request;
 
 use vaersaagod\seomate\SEOMate;
 
@@ -440,7 +439,7 @@ class CacheHelper
     }
 
     /**
-     * Creates key for element meta, per site, element, profile, page number and template context
+     * Creates key for element meta, per site, element, profile and template context
      *
      * @param $element
      * @param string $profile
@@ -450,9 +449,7 @@ class CacheHelper
     private static function getElementMetaKey($element, string $profile, string $contextHash): string
     {
         $site = Craft::$app->getSites()->getSiteById($element->siteId, true);
-        $request = Craft::$app->getRequest();
-        $pageNum = $request instanceof Request ? $request->getPageNum() : 1;
-        return self::ELEMENT_KEY_PREFIX . '_' . ($site->handle ?? 'unknown') . '_' . $element->id . '_profile_' . $profile . '_page_' . $pageNum . '_' . $contextHash;
+        return self::ELEMENT_KEY_PREFIX . '_' . ($site->handle ?? 'unknown') . '_' . $element->id . '_profile_' . $profile . '_' . $contextHash;
     }
 
     /**
