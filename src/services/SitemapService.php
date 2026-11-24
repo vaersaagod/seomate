@@ -53,11 +53,20 @@ class SitemapService extends Component
             $custom = $config['custom'] ?? null;
             $additionalSitemaps = $config['additionalSitemaps'] ?? null;
 
-            if ($elements && \is_array($elements) && $elements !== []) {
-                foreach ($elements as $key => $definition) {
-                    $indexSitemapUrls = SitemapHelper::getIndexSitemapUrls($key, $definition);
-                    SitemapHelper::addUrlsToSitemap($document, $topNode, 'sitemap', $indexSitemapUrls);
+            // Collect Craft's cache info for the elements the index is built from, so that the cache is
+            // invalidated when any of them is saved, deleted or restored
+            $elementsService = Craft::$app->getElements();
+            $elementsService->startCollectingCacheInfo();
+
+            try {
+                if ($elements && \is_array($elements) && $elements !== []) {
+                    foreach ($elements as $key => $definition) {
+                        $indexSitemapUrls = SitemapHelper::getIndexSitemapUrls($key, $definition);
+                        SitemapHelper::addUrlsToSitemap($document, $topNode, 'sitemap', $indexSitemapUrls);
+                    }
                 }
+            } finally {
+                [$sourceDependency, $sourceDuration] = $elementsService->stopCollectingCacheInfo();
             }
 
             if ($custom && \is_array($custom) && $custom !== []) {
@@ -105,7 +114,7 @@ class SitemapService extends Component
             }
 
             $data = $document->saveXML();
-            CacheHelper::setCacheForSitemapIndex($siteId, $data);
+            CacheHelper::setCacheForSitemapIndex($siteId, $data, $sourceDependency, $sourceDuration);
         }
 
 
@@ -143,13 +152,23 @@ class SitemapService extends Component
                 return CacheHelper::getCacheForElementSitemap($siteId, $handle, $page);
             }
 
-            $elementsSitemapUrls = SitemapHelper::getElementsSitemapUrls($handle, $definition, $page);
+            // Collect Craft's cache info for the listed elements, so that the cache is invalidated when
+            // any of them is saved, deleted or restored, and doesn't outlive their expiry
+            $elementsService = Craft::$app->getElements();
+            $elementsService->startCollectingCacheInfo();
+
+            try {
+                $elementsSitemapUrls = SitemapHelper::getElementsSitemapUrls($handle, $definition, $page);
+            } finally {
+                [$sourceDependency, $sourceDuration] = $elementsService->stopCollectingCacheInfo();
+            }
+
             SitemapHelper::addUrlsToSitemap($document, $topNode, 'url', $elementsSitemapUrls);
             $data = $document->saveXML();
 
             // Don't cache pages past the end of the sitemap
             if (!empty($elementsSitemapUrls)) {
-                CacheHelper::setCacheForElementSitemap($siteId, $data, $handle, $definition, $page);
+                CacheHelper::setCacheForElementSitemap($siteId, $data, $handle, $definition, $page, $sourceDependency, $sourceDuration);
             }
         }
 

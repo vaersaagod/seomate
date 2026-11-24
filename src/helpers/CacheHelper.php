@@ -211,27 +211,26 @@ class CacheHelper
      *
      * @param $siteId
      * @param $data
+     * @param TagDependency|null $sourceDependency Craft's cache tags for the elements the sitemap index was built from
+     * @param int|null $sourceDuration Craft's cache duration for the elements the sitemap index was built from
      * @return void
      * @throws InvalidConfigException
      * @throws \yii\web\BadRequestHttpException
      */
-    public static function setCacheForSitemapIndex($siteId, $data): void
+    public static function setCacheForSitemapIndex($siteId, $data, ?TagDependency $sourceDependency = null, ?int $sourceDuration = null): void
     {
         if (!self::getIsCacheEnabled()) {
             return;
         }
-        $settings = SEOMate::getInstance()->getSettings();
-
-        $cacheDuration = ConfigHelper::durationInSeconds($settings->cacheDuration);
 
         $dependency = new TagDependency([
-            'tags' => [
+            'tags' => self::mergeSourceTags([
                 self::SEOMATE_TAG,
                 self::SITEMAP_ELEMENT_TAG,
-            ],
+            ], $sourceDependency),
         ]);
 
-        Craft::$app->getCache()?->set(self::SITEMAP_INDEX_KEY . '_site' . $siteId, $data, $cacheDuration, $dependency);
+        Craft::$app->getCache()?->set(self::SITEMAP_INDEX_KEY . '_site' . $siteId, $data, self::getCacheDuration($sourceDuration), $dependency);
     }
 
     /**
@@ -299,27 +298,25 @@ class CacheHelper
      * @param $handle
      * @param $definition
      * @param $page
+     * @param TagDependency|null $sourceDependency Craft's cache tags for the elements the sitemap was built from
+     * @param int|null $sourceDuration Craft's cache duration for the elements the sitemap was built from
      * @return void
      * @throws InvalidConfigException
      * @throws \yii\web\BadRequestHttpException
      */
-    public static function setCacheForElementSitemap($siteId, $data, $handle, $definition, $page): void
+    public static function setCacheForElementSitemap($siteId, $data, $handle, $definition, $page, ?TagDependency $sourceDependency = null, ?int $sourceDuration = null): void
     {
         if (!self::getIsCacheEnabled()) {
             return;
         }
 
-        $settings = SEOMate::getInstance()->getSettings();
-
-        $cacheDuration = ConfigHelper::durationInSeconds($settings->cacheDuration);
-
         $tags = array_merge([self::SEOMATE_TAG, self::SITEMAP_ELEMENT_TAG], self::getElementSitemapTags($siteId, $handle, $definition));
 
         $dependency = new TagDependency([
-            'tags' => $tags,
+            'tags' => self::mergeSourceTags($tags, $sourceDependency),
         ]);
 
-        Craft::$app->getCache()?->set(self::getElementSitemapKey($siteId, $handle, $page), $data, $cacheDuration, $dependency);
+        Craft::$app->getCache()?->set(self::getElementSitemapKey($siteId, $handle, $page), $data, self::getCacheDuration($sourceDuration), $dependency);
     }
 
     /**
