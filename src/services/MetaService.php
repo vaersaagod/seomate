@@ -206,7 +206,8 @@ class MetaService extends Component
 
                     $alt = null;
 
-                    if ($settings->altTextFieldHandle && $asset[$settings->altTextFieldHandle] && ((string)$asset[$settings->altTextFieldHandle] !== '')) {
+                    // Only assets have an alt text field; image values can also be URLs
+                    if ($settings->altTextFieldHandle && $asset instanceof Asset && $asset[$settings->altTextFieldHandle] && ((string)$asset[$settings->altTextFieldHandle] !== '')) {
                         $alt = $asset[$settings->altTextFieldHandle];
                     }
 
